@@ -24,6 +24,7 @@ class Scene:
     visual_prompt: str = ""
     character_ids: list[str] = field(default_factory=list)
     duration_seconds: float = 4.0
+    keyframe_prompts: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -45,6 +46,12 @@ class RecapProject:
             raise ValueError("Output dimensions must be positive")
         if any(scene.duration_seconds <= 0 for scene in self.scenes):
             raise ValueError("Every scene duration must be positive")
+        for scene in self.scenes:
+            if scene.keyframe_prompts:
+                if not 2 <= len(scene.keyframe_prompts) <= 4:
+                    raise ValueError("Selected motion scenes need 2 to 4 keyframe prompts")
+                if any(not isinstance(prompt, str) or not prompt.strip() for prompt in scene.keyframe_prompts):
+                    raise ValueError("Keyframe prompts must be non-empty strings")
         character_ids = [character.character_id for character in self.characters]
         if len(character_ids) != len(set(character_ids)):
             raise ValueError("Character IDs must be unique")
