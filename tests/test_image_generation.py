@@ -1,16 +1,23 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from anime_recap.images.comfyui import ComfyUIError
 from anime_recap.images.generation import generate_scene_images
-from anime_recap.models import RecapProject, Scene
+from anime_recap.models import Character, RecapProject, Scene
 
 
 class FakeComfyUI:
     def __init__(self):
         self.workflows = []
         self.downloads = []
+        self.uploads = []
+
+    def upload_image(self, image_path, subfolder="anime-recap"):
+        path = Path(image_path)
+        self.uploads.append((path, subfolder))
+        return {"name": path.name, "subfolder": subfolder, "type": "input"}
 
     def submit_workflow(self, workflow):
         self.workflows.append(workflow)
@@ -28,8 +35,6 @@ class FakeComfyUI:
         }
 
     def download_image(self, descriptor, output_path):
-        from pathlib import Path
-
         path = Path(output_path)
         path.write_bytes(b"generated-image")
         self.downloads.append((descriptor, path))
@@ -52,6 +57,30 @@ def _workflow():
         "2": {"class_type": "CLIPTextEncode", "inputs": {"text": "old negative"}},
         "3": {"class_type": "KSampler", "inputs": {"seed": 99}},
     }
+
+
+def _reference_project(aarav_path, dadi_path):
+    return RecapProject(
+        title="Reference sample",
+        characters=[
+            Character("aarav", "Aarav", "Boy in a teal hoodie", str(aarav_path)),
+            Character("dadi", "Dadi", "Grandmother in a maroon sari", str(dadi_path)),
+        ],
+        scenes=[
+            Scene(
+                "scene_001",
+                "आरव और दादी स्टेशन पहुँचे",
+                "A boy and grandmother reach an old railway station",
+                character_ids=["aarav", "dadi"],
+            ),
+            Scene(
+                "scene_002",
+                "आरव ने दीया उठाया",
+                "The boy lifts a glowing oil lamp",
+                character_ids=["aarav"],
+            ),
+        ],
+    )
 
 
 def test_generates_and_downloads_one_image_per_scene(tmp_path):
@@ -80,6 +109,73 @@ def test_generates_and_downloads_one_image_per_scene(tmp_path):
     assert "old positive" not in client.workflows[0]["1"]["inputs"]["text"]
     assert [item["3"]["inputs"]["seed"] for item in client.workflows] == [500, 501]
     assert workflow == original
+
+
+def test_uploads_character_references_once_and_injects_only_used_characters(tmp_path):
+    aarav = tmp_path / "aarav.png"
+    dadi = tmp_path / "dadi.png"
+    aarav.write_bytes(b"aarav-reference")
+    dadi.write_bytes(b"dadi-reference")
+    project = _reference_project(aarav, dadi)
+    workflow = {
+        **_workflow(),
+        "10": {"class_type": "LoadImage", "inputs": {"image": "old-aarav.png"}},
+        "11": {"class_type": "LoadImage", "inputs": {"image": "old-dadi.png"}},
+    }
+    original = json.loads(json.dumps(workflow))
+    client = FakeComfyUI()
+
+    generate_scene_images(
+        project,
+        workflow,
+        client,
+        tmp_path / "outputs",
+        prompt_node_id="1",
+        reference_node_map={"aarav": "10", "dadi": "11"},
+    )
+
+    assert client.uploads == [(aarav.resolve(), "anime-recap"), (dadi.resolve(), "anime-recap")]
+    assert client.workflows[0]["10"]["inputs"]["image"] == "anime-recap/aarav.png"
+    assert client.workflows[0]["11"]["inputs"]["image"] == "anime-recap/dadi.png"
+    assert client.workflows[1]["10"]["inputs"]["image"] == "anime-recap/aarav.png"
+    assert client.workflows[1]["11"]["inputs"]["image"] == "old-dadi.png"
+    assert workflow == original
+
+
+def test_reference_images_require_a_node_mapping(tmp_path):
+    reference = tmp_path / "aarav.png"
+    reference.write_bytes(b"reference")
+    project = _reference_project(reference, reference)
+
+    with pytest.raises(ValueError, match="mapping from character IDs"):
+        generate_scene_images(
+            project,
+            _workflow(),
+            FakeComfyUI(),
+            tmp_path / "outputs",
+            prompt_node_id="1",
+        )
+
+
+def test_reference_node_must_be_a_load_image_node(tmp_path):
+    reference = tmp_path / "aarav.png"
+    reference.write_bytes(b"reference")
+    project = _reference_project(reference, reference)
+    workflow = {
+        **_workflow(),
+        "10": {"class_type": "CLIPTextEncode", "inputs": {"text": "not an image"}},
+        "11": {"class_type": "LoadImage", "inputs": {"image": "dadi.png"}},
+    }
+
+    with pytest.raises(ValueError, match="LoadImage node"):
+        generate_scene_images(
+            project,
+            workflow,
+            FakeComfyUI(),
+            tmp_path / "outputs",
+            prompt_node_id="1",
+            reference_node_map={"aarav": "10", "dadi": "11"},
+        )
 
 
 def test_rejects_missing_prompt_node(tmp_path):
