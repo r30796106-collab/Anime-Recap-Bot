@@ -104,7 +104,7 @@ class ComfyUIClient:
     def download_image(self, image: dict[str, str], output_path: str | Path) -> Path:
         """Download one bounded-size image descriptor returned by ComfyUI history."""
         if not isinstance(image, dict):
-            raise ValueError("Image descriptor must be an object")
+            raise TypeError("Image descriptor must be an object")
         filename = image.get("filename")
         subfolder = image.get("subfolder")
         image_type = image.get("type")
