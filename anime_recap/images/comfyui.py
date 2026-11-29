@@ -103,10 +103,26 @@ class ComfyUIClient:
 
     def download_image(self, image: dict[str, str], output_path: str | Path) -> Path:
         """Download one bounded-size image descriptor returned by ComfyUI history."""
-        required = ("filename", "subfolder", "type")
-        if any(not isinstance(image.get(key), str) or not image[key].strip() for key in required):
-            raise ValueError("Image descriptor must contain non-empty filename, subfolder and type")
-        query = urlencode({key: image[key] for key in required})
+        if not isinstance(image, dict):
+            raise ValueError("Image descriptor must be an object")
+        filename = image.get("filename")
+        subfolder = image.get("subfolder")
+        image_type = image.get("type")
+        if (
+            not isinstance(filename, str)
+            or not filename.strip()
+            or not isinstance(subfolder, str)
+            or (bool(subfolder) and not subfolder.strip())
+            or not isinstance(image_type, str)
+            or not image_type.strip()
+        ):
+            raise ValueError(
+                "Image descriptor must contain non-empty filename and type, "
+                "and a string subfolder (which may be empty)"
+            )
+        query = urlencode(
+            {"filename": filename, "subfolder": subfolder, "type": image_type}
+        )
         request = Request(self.base_url + "/view?" + query, method="GET")
         try:
             with urlopen(request, timeout=self.timeout) as response:
