@@ -65,6 +65,21 @@ def main() -> None:
     images_parser.add_argument("--timeout", type=float, default=600.0)
     images_parser.add_argument("--style", default=None)
 
+    keyframes_parser = subparsers.add_parser(
+        "keyframes", help="Generate 2–4 distinct still-image keyframes for selected scenes"
+    )
+    keyframes_parser.add_argument("plan", type=Path)
+    keyframes_parser.add_argument("--workflow", type=Path, required=True)
+    keyframes_parser.add_argument("--prompt-node", required=True)
+    keyframes_parser.add_argument("--negative-prompt-node")
+    keyframes_parser.add_argument("--seed-node")
+    keyframes_parser.add_argument("--reference-node-map", type=Path)
+    keyframes_parser.add_argument("--seed", type=int, default=1)
+    keyframes_parser.add_argument("--url", default=os.environ.get("COMFYUI_URL"))
+    keyframes_parser.add_argument("--output-dir", type=Path, default=Path("outputs/keyframes"))
+    keyframes_parser.add_argument("--timeout", type=float, default=600.0)
+    keyframes_parser.add_argument("--style", default=None)
+
     free_images_parser = subparsers.add_parser(
         "images-pollinations", aliases=["images-free"],
         help="Generate scene images through Pollinations (API key required)"
@@ -178,6 +193,42 @@ def main() -> None:
             reference_node_map=reference_node_map,
         )
         print(f"Generated and downloaded {len(outputs)} scene images to {args.output_dir}")
+    elif args.command == "keyframes":
+        from anime_recap.images.comfyui import ComfyUIClient
+        from anime_recap.images.keyframes import generate_scene_keyframes
+        from anime_recap.images.prompts import DEFAULT_STYLE
+
+        if not args.url:
+            raise SystemExit("ComfyUI URL is required; pass --url or set COMFYUI_URL")
+        project = _load_project(args.plan)
+        try:
+            workflow = json.loads(args.workflow.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"Cannot read ComfyUI workflow JSON: {exc}") from exc
+        if not isinstance(workflow, dict):
+            raise SystemExit("ComfyUI workflow must be an API-format JSON object")
+        reference_node_map = None
+        if args.reference_node_map is not None:
+            try:
+                reference_node_map = json.loads(args.reference_node_map.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise SystemExit(f"Cannot read reference node map JSON: {exc}") from exc
+            if not isinstance(reference_node_map, dict) or not all(
+                isinstance(key, str) and isinstance(value, str)
+                for key, value in reference_node_map.items()
+            ):
+                raise SystemExit("Reference node map must map character IDs to node IDs")
+        outputs = generate_scene_keyframes(
+            project, workflow, ComfyUIClient(args.url), args.output_dir,
+            prompt_node_id=args.prompt_node,
+            negative_prompt_node_id=args.negative_prompt_node,
+            seed_node_id=args.seed_node,
+            seed=args.seed,
+            timeout=args.timeout,
+            style=args.style or DEFAULT_STYLE,
+            reference_node_map=reference_node_map,
+        )
+        print(f"Generated {len(outputs)} keyframe images in {args.output_dir}")
     elif args.command in {"images-pollinations", "images-free"}:
         from anime_recap.images.pollinations import PollinationsClient, generate_scene_images_free
         from anime_recap.images.prompts import DEFAULT_STYLE
