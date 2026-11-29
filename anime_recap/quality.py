@@ -34,8 +34,9 @@ def validate_recap_assets(
     `pip install 'anime-recap-bot[quality]'` to enable decoded-image checks.
     The limits reject tiny thumbnails and unusually large images before pixel
     data is fully decoded; they do not assess artistic quality or identity.
-    Byte-identical valid images are reported as duplicates, but visually similar
-    images with different encodings are not classified as duplicates.
+    Byte-identical valid images are reported as non-fatal warnings because a
+    still-image recap may intentionally reuse a frame. Visually similar images
+    with different encodings are not classified as duplicates.
     """
     project.validate()
     if min_dimension <= 0:
@@ -44,6 +45,7 @@ def validate_recap_assets(
         raise ValueError("Maximum image pixel count must be positive")
 
     issues: list[str] = []
+    warnings: list[str] = []
     image_details: list[dict[str, Any]] = []
     seen_digests: dict[str, int] = {}
     if len(image_paths) != len(project.scenes):
@@ -88,7 +90,7 @@ def validate_recap_assets(
             digest = _file_sha256(path)
             first_index = seen_digests.get(digest)
             if first_index is not None:
-                issues.append(f"duplicate_image_content:{index}:matches:{first_index}")
+                warnings.append(f"duplicate_image_content:{index}:matches:{first_index}")
             else:
                 seen_digests[digest] = index
             image_details.append(
@@ -114,4 +116,5 @@ def validate_recap_assets(
         "image_count": len(image_paths),
         "image_details": image_details,
         "issues": issues,
+        "warnings": warnings,
     }
