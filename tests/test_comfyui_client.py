@@ -82,12 +82,13 @@ def test_download_image_accepts_response_at_exact_limit(tmp_path):
     with patch(
         "anime_recap.images.comfyui.urlopen",
         return_value=FakeResponse(b"1234"),
-    ):
+    ) as call:
         destination = client.download_image(
             {"filename": "scene.png", "subfolder": "", "type": "output"},
             tmp_path / "scene.png",
         )
     assert destination.read_bytes() == b"1234"
+    assert "subfolder=" in call.call_args.args[0].full_url
 
 
 def test_download_image_rejects_empty_response(tmp_path):
@@ -107,6 +108,15 @@ def test_download_image_rejects_blank_descriptor_fields(tmp_path):
     with pytest.raises(ValueError, match="non-empty"):
         client.download_image(
             {"filename": " ", "subfolder": "", "type": "output"},
+            tmp_path / "scene.png",
+        )
+
+
+def test_download_image_rejects_non_string_subfolder(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    with pytest.raises(ValueError, match="string subfolder"):
+        client.download_image(
+            {"filename": "scene.png", "subfolder": None, "type": "output"},
             tmp_path / "scene.png",
         )
 
