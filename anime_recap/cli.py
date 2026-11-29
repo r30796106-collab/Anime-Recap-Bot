@@ -53,6 +53,11 @@ def main() -> None:
     images_parser.add_argument("--negative-prompt-node",
                                help="Optional node ID of the negative CLIPTextEncode text input")
     images_parser.add_argument("--seed-node", help="Optional node ID of the sampler seed input")
+    images_parser.add_argument(
+        "--reference-node-map",
+        type=Path,
+        help="Optional JSON mapping character IDs to connected ComfyUI LoadImage node IDs",
+    )
     images_parser.add_argument("--seed", type=int, default=1)
     images_parser.add_argument("--url", default=os.environ.get("COMFYUI_URL"),
                                help="ComfyUI base URL (or set COMFYUI_URL)")
@@ -144,6 +149,21 @@ def main() -> None:
             raise SystemExit(f"Cannot read ComfyUI workflow JSON: {exc}") from exc
         if not isinstance(workflow, dict):
             raise SystemExit("ComfyUI workflow must be an API-format JSON object")
+
+        reference_node_map = None
+        if args.reference_node_map is not None:
+            try:
+                reference_node_map = json.loads(
+                    args.reference_node_map.read_text(encoding="utf-8")
+                )
+            except (OSError, json.JSONDecodeError) as exc:
+                raise SystemExit(f"Cannot read reference node map JSON: {exc}") from exc
+            if not isinstance(reference_node_map, dict) or not all(
+                isinstance(key, str) and isinstance(value, str)
+                for key, value in reference_node_map.items()
+            ):
+                raise SystemExit("Reference node map must be a JSON object of character IDs to node IDs")
+
         outputs = generate_scene_images(
             project,
             workflow,
@@ -155,6 +175,7 @@ def main() -> None:
             seed=args.seed,
             timeout=args.timeout,
             style=args.style or DEFAULT_STYLE,
+            reference_node_map=reference_node_map,
         )
         print(f"Generated and downloaded {len(outputs)} scene images to {args.output_dir}")
     elif args.command in {"images-pollinations", "images-free"}:
