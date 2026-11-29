@@ -1,6 +1,6 @@
 # Anime Recap Bot
 
-An independent, modular pipeline for producing Hindi anime recap videos from user-provided story material.
+An independent, modular pipeline for producing Hindi, Japanese 2D anime-style recap illustrations and selected-scene keyframe image sequences from user-provided story material.
 
 ## V1 scope
 
