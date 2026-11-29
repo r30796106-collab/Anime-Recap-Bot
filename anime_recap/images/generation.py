@@ -28,10 +28,105 @@ def _image_descriptors(history_record: dict[str, Any]) -> list[dict[str, str]]:
         for descriptor in node_images:
             if (
                 isinstance(descriptor, dict)
-                and all(isinstance(descriptor.get(key), str) for key in ("filename", "subfolder", "type"))
+                and all(
+                    isinstance(descriptor.get(key), str)
+                    for key in ("filename", "subfolder", "type")
+                )
             ):
                 images.append(descriptor)
     return images
+
+
+def _prepare_reference_images(
+    project: RecapProject,
+    workflow: dict[str, Any],
+    client: ComfyUIClient,
+    reference_node_map: dict[str, str] | None,
+) -> dict[str, str]:
+    """Upload character references once and return their LoadImage input values."""
+    used_character_ids = {
+        character_id for scene in project.scenes for character_id in scene.character_ids
+    }
+    referenced_characters = [
+        character
+        for character in project.characters
+        if character.character_id in used_character_ids and character.reference_image is not None
+    ]
+    if not referenced_characters:
+        return {}
+    if not isinstance(reference_node_map, dict):
+        raise ValueError(
+            "Character reference images require a JSON mapping from character IDs "
+            "to ComfyUI LoadImage node IDs"
+        )
+
+    characters_by_id = {character.character_id: character for character in project.characters}
+    unknown_characters = set(reference_node_map) - set(characters_by_id)
+    if unknown_characters:
+        raise ValueError(
+            "Reference node map contains unknown character IDs: "
+            + ", ".join(sorted(unknown_characters))
+        )
+    node_ids = list(reference_node_map.values())
+    if (
+        any(not isinstance(node_id, str) or not node_id.strip() for node_id in node_ids)
+        or len(node_ids) != len(set(node_ids))
+    ):
+        raise ValueError("Reference node IDs must be non-empty and unique")
+
+    uploaded_by_path: dict[Path, str] = {}
+    reference_inputs: dict[str, str] = {}
+    for character in referenced_characters:
+        node_id = reference_node_map.get(character.character_id)
+        if not isinstance(node_id, str) or not node_id.strip():
+            raise ValueError(
+                f"Character {character.character_id!r} needs a mapped ComfyUI LoadImage node"
+            )
+        node = workflow.get(node_id)
+        if (
+            not isinstance(node, dict)
+            or node.get("class_type") != "LoadImage"
+            or not isinstance(node.get("inputs"), dict)
+            or "image" not in node["inputs"]
+        ):
+            raise ValueError(
+                f"Reference node {node_id!r} must be a LoadImage node with an image input"
+            )
+        if not isinstance(character.reference_image, str) or not character.reference_image.strip():
+            raise ValueError(
+                f"Character {character.character_id!r} has an empty reference image path"
+            )
+
+        reference_path = Path(character.reference_image).expanduser()
+        if not reference_path.is_file():
+            raise FileNotFoundError(reference_path)
+        resolved_path = reference_path.resolve()
+        if resolved_path not in uploaded_by_path:
+            uploaded = client.upload_image(resolved_path, subfolder="anime-recap")
+            if not isinstance(uploaded, dict):
+                raise ComfyUIError("ComfyUI returned an invalid reference image descriptor")
+            name = uploaded.get("name")
+            subfolder = uploaded.get("subfolder")
+            upload_type = uploaded.get("type")
+            if (
+                not isinstance(name, str)
+                or not name.strip()
+                or Path(name).name != name
+                or not isinstance(subfolder, str)
+                or upload_type != "input"
+            ):
+                raise ComfyUIError("ComfyUI returned an invalid reference image descriptor")
+            if subfolder and (
+                subfolder.startswith("/")
+                or "\\" in subfolder
+                or any(part in {"", ".", ".."} for part in subfolder.split("/"))
+            ):
+                raise ComfyUIError("ComfyUI returned an unsafe reference image subfolder")
+            uploaded_by_path[resolved_path] = (
+                f"{subfolder}/{name}" if subfolder else name
+            )
+        reference_inputs[character.character_id] = uploaded_by_path[resolved_path]
+    return reference_inputs
 
 
 def generate_scene_images(
@@ -45,6 +140,7 @@ def generate_scene_images(
     seed: int = 1,
     timeout: float = 600.0,
     style: str = DEFAULT_STYLE,
+    reference_node_map: dict[str, str] | None = None,
 ) -> list[Path]:
     """Generate and download one ComfyUI image per scene using an API-format workflow."""
     project.validate()
@@ -75,6 +171,9 @@ def generate_scene_images(
         if "seed" not in seed_node["inputs"]:
             raise ValueError(f"Seed node {seed_node_id!r} has no seed input")
 
+    reference_inputs = _prepare_reference_images(
+        project, workflow, client, reference_node_map
+    )
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     generated: list[Path] = []
@@ -93,6 +192,10 @@ def generate_scene_images(
             )
         if seed_node_id:
             scene_workflow[seed_node_id]["inputs"]["seed"] = seed + index - 1
+        for character_id in scene.character_ids:
+            if character_id in reference_inputs:
+                node_id = reference_node_map[character_id]
+                scene_workflow[node_id]["inputs"]["image"] = reference_inputs[character_id]
 
         prompt_id = client.submit_workflow(scene_workflow)
         record = client.wait_for_completion(prompt_id, timeout=timeout)
