@@ -201,3 +201,36 @@ this feature does not install IP-Adapter, checkpoints or custom nodes. It only s
 reference image to the explicitly mapped `LoadImage` node. A connected reference node is
 required for visual conditioning to affect generated images. Prompt consistency is not a
 guarantee of identity preservation, so inspect generated scenes before publishing.
+
+
+## Selected-scene keyframe image sequences
+
+For scenes that should appear to move, add 2–4 distinct entries to that scene's
+optional `keyframe_prompts` array in the recap plan JSON. Describe an intentional
+change in expression, gaze, hand position or body pose in each entry. Keep the
+character's identifying details and scene setting consistent. Scenes without this
+array remain single still illustrations.
+
+Generate the selected image sequences with the same ComfyUI API workflow used by
+the `images` command:
+
+```bash
+anime-recap keyframes examples/sample_recap_plan.json \
+  --workflow /path/to/your_api_workflow.json \
+  --prompt-node YOUR_POSITIVE_TEXT_NODE_ID \
+  --negative-prompt-node YOUR_NEGATIVE_TEXT_NODE_ID \
+  --seed-node YOUR_SAMPLER_SEED_NODE_ID \
+  --reference-node-map /path/to/reference_nodes.json \
+  --output-dir outputs/keyframes
+```
+
+Each selected scene is written to `outputs/keyframes/<scene_id>/frame_01.png`
+through `frame_04.png` (depending on the number of prompts). The existing
+character reference-image conditioning can be connected to IP-Adapter nodes in
+the ComfyUI workflow; this command reuses those references and does not install
+custom nodes or download model weights. A matching reference image helps but
+does not guarantee identical character appearance, so review the sequence.
+
+This stage produces image assets only. It does not create a video or automatically
+invent intermediate poses. Optional RIFE interpolation can be evaluated later on
+a capable GPU host, after distinct keyframes have been reviewed.
