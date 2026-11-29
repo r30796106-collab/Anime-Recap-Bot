@@ -103,6 +103,12 @@ def test_download_image_rejects_empty_response(tmp_path):
         )
 
 
+def test_download_image_rejects_non_object_descriptor(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    with pytest.raises(TypeError, match="descriptor must be an object"):
+        client.download_image(None, tmp_path / "scene.png")
+
+
 def test_download_image_rejects_blank_descriptor_fields(tmp_path):
     client = ComfyUIClient("http://localhost:8188")
     with pytest.raises(ValueError, match="non-empty"):
