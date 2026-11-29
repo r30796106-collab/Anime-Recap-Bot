@@ -38,6 +38,12 @@ def test_invalid_download_limit_is_rejected(limit):
         ComfyUIClient("http://localhost:8188", max_download_bytes=limit)
 
 
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_invalid_upload_limit_is_rejected(limit):
+    with pytest.raises(ValueError, match="Maximum reference upload size"):
+        ComfyUIClient("http://localhost:8188", max_upload_bytes=limit)
+
+
 def test_missing_prompt_id_is_reported():
     client = ComfyUIClient("http://localhost:8188")
     with (
@@ -45,6 +51,52 @@ def test_missing_prompt_id_is_reported():
         pytest.raises(ComfyUIError, match="prompt_id"),
     ):
         client.submit_workflow({"1": {}})
+
+
+def test_upload_image_posts_multipart_and_returns_descriptor(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    reference = tmp_path / "reference.png"
+    reference.write_bytes(b"reference-image-bytes")
+    response = {"name": "reference.png", "subfolder": "anime-recap", "type": "input"}
+
+    with patch(
+        "anime_recap.images.comfyui.urlopen",
+        return_value=FakeResponse(response),
+    ) as call:
+        uploaded = client.upload_image(reference)
+
+    request = call.call_args.args[0]
+    assert request.full_url == "http://localhost:8188/upload/image"
+    assert request.get_method() == "POST"
+    assert request.headers["Content-type"].startswith("multipart/form-data; boundary=")
+    assert b'name="image"; filename="reference.png"' in request.data
+    assert b'name="type"' in request.data
+    assert b"input" in request.data
+    assert b"reference-image-bytes" in request.data
+    assert uploaded == response
+
+
+def test_upload_image_rejects_oversized_file_before_network_call(tmp_path):
+    client = ComfyUIClient("http://localhost:8188", max_upload_bytes=4)
+    reference = tmp_path / "reference.png"
+    reference.write_bytes(b"12345")
+
+    with (
+        patch("anime_recap.images.comfyui.urlopen") as call,
+        pytest.raises(ComfyUIError, match="exceeds configured limit"),
+    ):
+        client.upload_image(reference)
+
+    call.assert_not_called()
+
+
+def test_upload_image_rejects_unsafe_subfolder(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    reference = tmp_path / "reference.png"
+    reference.write_bytes(b"image")
+
+    with pytest.raises(ValueError, match="safe relative path"):
+        client.upload_image(reference, subfolder="../outside")
 
 
 def test_download_image_saves_comfyui_output(tmp_path):
