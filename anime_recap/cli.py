@@ -134,6 +134,7 @@ def main() -> None:
                     "visual_prompt": scene.visual_prompt,
                     "character_ids": scene.character_ids,
                     "duration_seconds": scene.duration_seconds,
+                    "keyframe_prompts": scene.keyframe_prompts,
                 }
                 for scene in project.scenes
             ],
