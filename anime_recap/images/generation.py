@@ -55,10 +55,15 @@ def _prepare_reference_images(
     if not referenced_characters:
         return {}
     if not isinstance(reference_node_map, dict):
-        raise ValueError(
+        raise TypeError(
             "Character reference images require a JSON mapping from character IDs "
             "to ComfyUI LoadImage node IDs"
         )
+    if not all(
+        isinstance(character_id, str) and isinstance(node_id, str)
+        for character_id, node_id in reference_node_map.items()
+    ):
+        raise TypeError("Reference node map keys and values must be strings")
 
     characters_by_id = {character.character_id: character for character in project.characters}
     unknown_characters = set(reference_node_map) - set(characters_by_id)
@@ -112,6 +117,7 @@ def _prepare_reference_images(
                 not isinstance(name, str)
                 or not name.strip()
                 or Path(name).name != name
+                or "\\" in name
                 or not isinstance(subfolder, str)
                 or upload_type != "input"
             ):
