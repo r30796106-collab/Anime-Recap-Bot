@@ -66,7 +66,7 @@ def generate_scene_keyframes(
                 prompt_node_id=prompt_node_id,
                 negative_prompt_node_id=negative_prompt_node_id,
                 seed_node_id=seed_node_id,
-                seed=seed + frame_index - 1,
+                seed=seed + len(outputs),
                 timeout=timeout,
                 style=style,
                 reference_node_map=reference_node_map,
