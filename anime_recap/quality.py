@@ -1,6 +1,7 @@
 """Pillow-backed integrity and resolution checks for recap scene assets."""
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,15 @@ from anime_recap.models import RecapProject
 SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP"}
 DEFAULT_MIN_DIMENSION = 512
 DEFAULT_MAX_PIXELS = 40_000_000
+
+
+def _file_sha256(path: Path) -> str:
+    """Hash an image incrementally so duplicate detection does not load it all."""
+    digest = hashlib.sha256()
+    with path.open("rb") as image_file:
+        for chunk in iter(lambda: image_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def validate_recap_assets(
@@ -24,6 +34,8 @@ def validate_recap_assets(
     `pip install 'anime-recap-bot[quality]'` to enable decoded-image checks.
     The limits reject tiny thumbnails and unusually large images before pixel
     data is fully decoded; they do not assess artistic quality or identity.
+    Byte-identical valid images are reported as duplicates, but visually similar
+    images with different encodings are not classified as duplicates.
     """
     project.validate()
     if min_dimension <= 0:
@@ -33,6 +45,7 @@ def validate_recap_assets(
 
     issues: list[str] = []
     image_details: list[dict[str, Any]] = []
+    seen_digests: dict[str, int] = {}
     if len(image_paths) != len(project.scenes):
         issues.append("image_count_mismatch")
 
@@ -72,14 +85,20 @@ def validate_recap_assets(
             # pixel data, not just a recognizable file header.
             with Image.open(path) as decoded:
                 decoded.load()
-                image_details.append(
-                    {
-                        "index": index,
-                        "format": image_format,
-                        "width": width,
-                        "height": height,
-                    }
-                )
+            digest = _file_sha256(path)
+            first_index = seen_digests.get(digest)
+            if first_index is not None:
+                issues.append(f"duplicate_image_content:{index}:matches:{first_index}")
+            else:
+                seen_digests[digest] = index
+            image_details.append(
+                {
+                    "index": index,
+                    "format": image_format,
+                    "width": width,
+                    "height": height,
+                }
+            )
         except (Image.DecompressionBombError, OSError, ValueError, SyntaxError, RuntimeError):
             issues.append(f"image_decode_failed:{index}")
 
