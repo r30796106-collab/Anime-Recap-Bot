@@ -165,3 +165,39 @@ These deterministic checks validate file integrity and usable resolution only. T
 judge whether an image matches the story, looks aesthetically good, or preserves a
 character's visual identity; those checks still require visual review or a dedicated
 vision/reference-image evaluation stage.
+
+## Character reference-image conditioning
+
+The ComfyUI image command can upload user-provided character reference images to the server's
+`input/anime-recap` folder and inject the returned filenames into mapped `LoadImage` nodes.
+
+1. Set each character's `reference_image` field in the recap plan to a local image path.
+2. Export an API-format workflow containing one `LoadImage` node per referenced character.
+3. Connect each `LoadImage` output to the workflow's IP-Adapter or other reference-conditioning node.
+4. Create a JSON mapping from character IDs to the corresponding `LoadImage` node IDs.
+
+Example mapping file:
+
+```json
+{
+  "aarav": "12",
+  "dadi": "15"
+}
+```
+
+Run the normal ComfyUI generation command with the additional option:
+
+```bash
+anime-recap images examples/sample_recap_plan.json \
+  --workflow /path/to/your_api_workflow.json \
+  --prompt-node YOUR_POSITIVE_TEXT_NODE_ID \
+  --reference-node-map /path/to/reference_nodes.json \
+  --output-dir outputs/images
+```
+
+Reference files are uploaded once per unique local path for the generation run. The workflow
+must already contain compatible reference-conditioning nodes and installed model weights;
+this feature does not install IP-Adapter, checkpoints or custom nodes. It only supplies the
+reference image to the explicitly mapped `LoadImage` node. A connected reference node is
+required for visual conditioning to affect generated images. Prompt consistency is not a
+guarantee of identity preservation, so inspect generated scenes before publishing.
