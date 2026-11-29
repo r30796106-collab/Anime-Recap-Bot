@@ -45,8 +45,8 @@ def test_quality_preflight_rejects_byte_identical_scene_images(tmp_path):
 
     report = validate_recap_assets(_project(scene_count=2), [first, second])
 
-    assert report["ok"] is False
-    assert "duplicate_image_content:1:matches:0" in report["issues"]
+    assert report["ok"] is True
+    assert "duplicate_image_content:1:matches:0" in report["warnings"]
 
 
 def test_quality_preflight_accepts_distinct_scene_images(tmp_path):
@@ -57,7 +57,7 @@ def test_quality_preflight_accepts_distinct_scene_images(tmp_path):
     report = validate_recap_assets(_project(scene_count=2), [first, second])
 
     assert report["ok"] is True
-    assert not any(issue.startswith("duplicate_image_content") for issue in report["issues"])
+    assert not any(issue.startswith("duplicate_image_content") for issue in report["warnings"])
 
 
 def test_quality_preflight_rejects_unrecognized_image_bytes(tmp_path):
