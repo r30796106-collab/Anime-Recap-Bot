@@ -147,13 +147,29 @@ def test_reference_images_require_a_node_mapping(tmp_path):
     reference.write_bytes(b"reference")
     project = _reference_project(reference, reference)
 
-    with pytest.raises(ValueError, match="mapping from character IDs"):
+    with pytest.raises(TypeError, match="mapping from character IDs"):
         generate_scene_images(
             project,
             _workflow(),
             FakeComfyUI(),
             tmp_path / "outputs",
             prompt_node_id="1",
+        )
+
+
+def test_reference_node_map_requires_string_keys_and_values(tmp_path):
+    reference = tmp_path / "aarav.png"
+    reference.write_bytes(b"reference")
+    project = _reference_project(reference, reference)
+
+    with pytest.raises(TypeError, match="keys and values must be strings"):
+        generate_scene_images(
+            project,
+            _workflow(),
+            FakeComfyUI(),
+            tmp_path / "outputs",
+            prompt_node_id="1",
+            reference_node_map={"aarav": ["10"], "dadi": "11"},
         )
 
 
