@@ -156,7 +156,7 @@ class ComfyUIClient:
                     f"--{boundary}\r\n"
                     f'Content-Disposition: form-data; name="{field_name}"\r\n\r\n'
                     f"{value}\r\n"
-                ).encode("utf-8")
+                ).encode()
             )
 
         safe_filename = filename.replace("\\", "\\\\").replace('"', '\\"')
@@ -166,7 +166,7 @@ class ComfyUIClient:
                 f"--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="image"; filename="{safe_filename}"\r\n'
                 f"Content-Type: {content_type}\r\n\r\n"
-            ).encode("utf-8")
+            ).encode()
         )
         body.extend(image_data)
         body.extend(f"\r\n--{boundary}--\r\n".encode("ascii"))
@@ -200,6 +200,7 @@ class ComfyUIClient:
             not isinstance(name, str)
             or not name.strip()
             or Path(name).name != name
+            or "\\" in name
             or not isinstance(returned_subfolder, str)
             or not isinstance(upload_type, str)
             or not upload_type.strip()
@@ -250,7 +251,7 @@ class ComfyUIClient:
         return destination
 
     def _json_request(self, method: str, path: str, payload: dict[str, Any] | None = None):
-        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        data = json.dumps(payload).encode() if payload is not None else None
         request = Request(
             self.base_url + path,
             data=data,
