@@ -101,7 +101,7 @@ def test_upload_image_rejects_unsafe_subfolder(tmp_path):
 
 def test_download_image_saves_comfyui_output(tmp_path):
     client = ComfyUIClient("http://localhost:8188")
-    payload = b"small-image-payload"
+    payload = b"\x89PNG\r\n\x1a\nsmall-image-payload"
     with patch("anime_recap.images.comfyui.urlopen", return_value=FakeResponse(payload)) as call:
         destination = client.download_image(
             {"filename": "scene.png", "subfolder": "output", "type": "output"},
@@ -112,12 +112,12 @@ def test_download_image_saves_comfyui_output(tmp_path):
 
 
 def test_download_image_rejects_oversized_response_without_writing(tmp_path):
-    client = ComfyUIClient("http://localhost:8188", max_download_bytes=4)
+    client = ComfyUIClient("http://localhost:8188", max_download_bytes=8)
     destination = tmp_path / "scene.png"
     with (
         patch(
             "anime_recap.images.comfyui.urlopen",
-            return_value=FakeResponse(b"12345"),
+            return_value=FakeResponse(b"\x89PNG\r\n\x1a\nX"),
         ) as call,
         pytest.raises(ComfyUIError, match="exceeds configured limit"),
     ):
@@ -125,22 +125,51 @@ def test_download_image_rejects_oversized_response_without_writing(tmp_path):
             {"filename": "scene.png", "subfolder": "", "type": "output"},
             destination,
         )
-    assert call.return_value.payload == b"12345"
+    assert call.return_value.payload == b"\x89PNG\r\n\x1a\nX"
     assert not destination.exists()
 
 
 def test_download_image_accepts_response_at_exact_limit(tmp_path):
-    client = ComfyUIClient("http://localhost:8188", max_download_bytes=4)
+    client = ComfyUIClient("http://localhost:8188", max_download_bytes=8)
     with patch(
         "anime_recap.images.comfyui.urlopen",
-        return_value=FakeResponse(b"1234"),
+        return_value=FakeResponse(b"\x89PNG\r\n\x1a\n"),
     ) as call:
         destination = client.download_image(
             {"filename": "scene.png", "subfolder": "", "type": "output"},
             tmp_path / "scene.png",
         )
-    assert destination.read_bytes() == b"1234"
+    assert destination.read_bytes() == b"\x89PNG\r\n\x1a\n"
     assert "subfolder=" in call.call_args.args[0].full_url
+
+
+
+def test_download_image_rejects_literal_escaped_png_header(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    destination = tmp_path / "scene.png"
+    # These are literal backslash sequences, not the binary PNG signature.
+    payload = b"\\\\x89PNG\\\\r\\\\n\\\\x1a\\\\n"
+    with (
+        patch("anime_recap.images.comfyui.urlopen", return_value=FakeResponse(payload)),
+        pytest.raises(ComfyUIError, match="not a supported PNG, JPEG or WebP image"),
+    ):
+        client.download_image(
+            {"filename": "scene.png", "subfolder": "", "type": "output"}, destination
+        )
+    assert not destination.exists()
+
+
+def test_download_image_rejects_non_image_payload_before_writing(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    destination = tmp_path / "scene.png"
+    with (
+        patch("anime_recap.images.comfyui.urlopen", return_value=FakeResponse(b"not-an-image")),
+        pytest.raises(ComfyUIError, match="not a supported PNG, JPEG or WebP image"),
+    ):
+        client.download_image(
+            {"filename": "scene.png", "subfolder": "", "type": "output"}, destination
+        )
+    assert not destination.exists()
 
 
 def test_download_image_rejects_empty_response(tmp_path):
