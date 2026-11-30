@@ -143,6 +143,22 @@ def test_download_image_accepts_response_at_exact_limit(tmp_path):
     assert "subfolder=" in call.call_args.args[0].full_url
 
 
+
+def test_download_image_rejects_literal_escaped_png_header(tmp_path):
+    client = ComfyUIClient("http://localhost:8188")
+    destination = tmp_path / "scene.png"
+    # These are literal backslash sequences, not the binary PNG signature.
+    payload = b"\\\\x89PNG\\\\r\\\\n\\\\x1a\\\\n"
+    with (
+        patch("anime_recap.images.comfyui.urlopen", return_value=FakeResponse(payload)),
+        pytest.raises(ComfyUIError, match="not a supported PNG, JPEG or WebP image"),
+    ):
+        client.download_image(
+            {"filename": "scene.png", "subfolder": "", "type": "output"}, destination
+        )
+    assert not destination.exists()
+
+
 def test_download_image_rejects_non_image_payload_before_writing(tmp_path):
     client = ComfyUIClient("http://localhost:8188")
     destination = tmp_path / "scene.png"
