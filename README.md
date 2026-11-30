@@ -1,15 +1,15 @@
 # Anime Recap Bot
 
-An independent, modular pipeline for producing Hindi anime recap videos from user-provided story material.
+An independent, modular pipeline for producing Hindi, Japanese 2D anime-style recap illustrations and selected-scene keyframe image sequences from user-provided story material.
 
 ## V1 scope
 
 - Convert supplied story text into a structured recap script and scene plan.
-- Maintain character references and scene-level visual prompts.
-- Generate or import scene artwork through pluggable image backends.
-- Produce Hindi narration, subtitles, music and sound-effect tracks.
-- Assemble vertical videos (9:16, target 1080x1920) with FFmpeg.
-- Provide repeatable tests, provenance records and configurable resource limits.
+- Generate relevant Japanese 2D anime-style still images for each scene.
+- Generate 2–4 separate, pose/expression keyframe images for selected scenes while preserving character and background consistency.
+- Keep image generation provider-neutral, with free/open-source options preferred and paid services opt-in only.
+- Validate image integrity, dimensions, duplicates and scene coverage.
+- Keep narration, interpolation and video assembly as later optional stages; they are not required for the current image-only V1.
 
 **V1 is an anime recap workflow, not a full traditional frame-by-frame anime production system.** Advanced image-to-video and motion features are optional integrations after the reliable still-image recap pipeline works.
 
@@ -122,6 +122,19 @@ anime-recap render examples/sample_recap_plan.json \
   --output outputs/recap.mp4
 ```
 
+Selected scenes can have a `keyframe_prompts` array containing 2–4 image prompts. The checked-in sample selects scene_003. Generate its separate still-image sequence with:
+
+```bash
+anime-recap keyframes examples/sample_recap_plan.json \
+  --workflow /path/to/your_api_workflow.json \
+  --prompt-node YOUR_POSITIVE_TEXT_NODE_ID \
+  --negative-prompt-node YOUR_NEGATIVE_TEXT_NODE_ID \
+  --seed-node YOUR_SAMPLER_NODE_ID \
+  --output-dir outputs/keyframes
+```
+
+This writes `outputs/keyframes/scene_003/frame_01.png` and subsequent frames. These are separate images, not an MP4 or a video-generation output. Reference images can be configured through the same character reference-node mapping used by the `images` command.
+
 The workflow path and node IDs above are placeholders, not files or IDs shipped by this repository. Export your own workflow from ComfyUI using **Save (API Format)**, then substitute its actual path and node IDs. The repository intentionally does not bundle a model-specific workflow because checkpoint names, custom nodes and graph structure depend on the user's ComfyUI installation. The workflow must
 contain a positive text input named `text`; if supplied, the negative prompt node must also expose
 `inputs.text`, and the seed node must expose `inputs.seed`. Use a workflow compatible with the
@@ -201,3 +214,36 @@ this feature does not install IP-Adapter, checkpoints or custom nodes. It only s
 reference image to the explicitly mapped `LoadImage` node. A connected reference node is
 required for visual conditioning to affect generated images. Prompt consistency is not a
 guarantee of identity preservation, so inspect generated scenes before publishing.
+
+
+## Selected-scene keyframe image sequences
+
+For scenes that should appear to move, add 2–4 distinct entries to that scene's
+optional `keyframe_prompts` array in the recap plan JSON. Describe an intentional
+change in expression, gaze, hand position or body pose in each entry. Keep the
+character's identifying details and scene setting consistent. Scenes without this
+array remain single still illustrations.
+
+Generate the selected image sequences with the same ComfyUI API workflow used by
+the `images` command:
+
+```bash
+anime-recap keyframes examples/sample_recap_plan.json \
+  --workflow /path/to/your_api_workflow.json \
+  --prompt-node YOUR_POSITIVE_TEXT_NODE_ID \
+  --negative-prompt-node YOUR_NEGATIVE_TEXT_NODE_ID \
+  --seed-node YOUR_SAMPLER_SEED_NODE_ID \
+  --reference-node-map /path/to/reference_nodes.json \
+  --output-dir outputs/keyframes
+```
+
+Each selected scene is written to `outputs/keyframes/<scene_id>/frame_01.png`
+through `frame_04.png` (depending on the number of prompts). The existing
+character reference-image conditioning can be connected to IP-Adapter nodes in
+the ComfyUI workflow; this command reuses those references and does not install
+custom nodes or download model weights. A matching reference image helps but
+does not guarantee identical character appearance, so review the sequence.
+
+This stage produces image assets only. It does not create a video or automatically
+invent intermediate poses. Optional RIFE interpolation can be evaluated later on
+a capable GPU host, after distinct keyframes have been reviewed.

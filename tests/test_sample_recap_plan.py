@@ -24,3 +24,6 @@ def test_sample_recap_plan_is_six_scenes_with_stable_characters():
     assert {character.character_id for character in project.characters} == {"aarav", "dadi"}
     assert all(scene.visual_prompt for scene in project.scenes)
     assert all("aarav" in scene.character_ids for scene in project.scenes)
+    selected = next(scene for scene in project.scenes if scene.scene_id == "scene_003")
+    assert len(selected.keyframe_prompts) == 3
+    assert all(prompt.strip() for prompt in selected.keyframe_prompts)

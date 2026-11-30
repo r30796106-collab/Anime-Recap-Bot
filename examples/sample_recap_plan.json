@@ -31,7 +31,12 @@
       "character_ids": [
         "aarav"
       ],
-      "duration_seconds": 5
+      "duration_seconds": 5,
+      "keyframe_prompts": [
+        "Aarav kneels beside the glowing brass oil lamp on the rain-soaked railway platform, looking down at the old map, same teal-blue hoodie, same face and hairstyle, camera at medium close-up",
+        "Same Aarav, same teal-blue hoodie, same face and hairstyle and same railway platform composition; he slowly lifts his eyes from the map toward the mysterious lamp, eyebrows rising with surprise, subtle head movement",
+        "Same Aarav, same face, hairstyle and clothing; he raises his right hand toward the warm golden lamp while leaning forward slightly, eyes wide with wonder, keep the rain-soaked platform and background layout unchanged"
+      ]
     },
     {
       "scene_id": "scene_004",
