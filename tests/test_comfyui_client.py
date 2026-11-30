@@ -101,7 +101,7 @@ def test_upload_image_rejects_unsafe_subfolder(tmp_path):
 
 def test_download_image_saves_comfyui_output(tmp_path):
     client = ComfyUIClient("http://localhost:8188")
-    payload = b"\\x89PNG\\r\\n\\x1a\\nsmall-image-payload"
+    payload = b"\x89PNG\\r\\n\x1a\\nsmall-image-payload"
     with patch("anime_recap.images.comfyui.urlopen", return_value=FakeResponse(payload)) as call:
         destination = client.download_image(
             {"filename": "scene.png", "subfolder": "output", "type": "output"},
@@ -117,7 +117,7 @@ def test_download_image_rejects_oversized_response_without_writing(tmp_path):
     with (
         patch(
             "anime_recap.images.comfyui.urlopen",
-            return_value=FakeResponse(b"\\x89PNG\\r\\n\\x1a\\nX"),
+            return_value=FakeResponse(b"\x89PNG\\r\\n\x1a\\nX"),
         ) as call,
         pytest.raises(ComfyUIError, match="exceeds configured limit"),
     ):
@@ -125,21 +125,21 @@ def test_download_image_rejects_oversized_response_without_writing(tmp_path):
             {"filename": "scene.png", "subfolder": "", "type": "output"},
             destination,
         )
-    assert call.return_value.payload == b"\\x89PNG\\r\\n\\x1a\\nX"
+    assert call.return_value.payload == b"\x89PNG\\r\\n\x1a\\nX"
     assert not destination.exists()
 
 
 def test_download_image_accepts_response_at_exact_limit(tmp_path):
-    client = ComfyUIClient("http://localhost:8188", max_download_bytes=4)
+    client = ComfyUIClient("http://localhost:8188", max_download_bytes=8)
     with patch(
         "anime_recap.images.comfyui.urlopen",
-        return_value=FakeResponse(b"\\x89PNG\\r\\n\\x1a\\n"),
+        return_value=FakeResponse(b"\x89PNG\\r\\n\x1a\\n"),
     ) as call:
         destination = client.download_image(
             {"filename": "scene.png", "subfolder": "", "type": "output"},
             tmp_path / "scene.png",
         )
-    assert destination.read_bytes() == b"\\x89PNG\\r\\n\\x1a\\n"
+    assert destination.read_bytes() == b"\x89PNG\\r\\n\x1a\\n"
     assert "subfolder=" in call.call_args.args[0].full_url
 
 
