@@ -5,8 +5,11 @@ from anime_recap.models import RecapProject, Scene
 from anime_recap.quality import validate_recap_assets
 
 
-def _project():
-    return RecapProject("demo", scenes=[Scene("s1", "hello", "anime scene")])
+def _project(scene_count=1):
+    return RecapProject(
+        "demo",
+        scenes=[Scene(f"s{i}", "hello", "anime scene") for i in range(scene_count)],
+    )
 
 
 def _write_image(path, image_format="PNG", size=(512, 512)):
@@ -33,6 +36,28 @@ def test_quality_preflight_decodes_supported_formats(tmp_path, image_format):
     assert report["image_details"] == [
         {"index": 0, "format": image_format, "width": 512, "height": 512}
     ]
+
+
+def test_quality_preflight_rejects_byte_identical_scene_images(tmp_path):
+    first = _write_image(tmp_path / "scene-1.png")
+    second = tmp_path / "scene-2.png"
+    second.write_bytes(first.read_bytes())
+
+    report = validate_recap_assets(_project(scene_count=2), [first, second])
+
+    assert report["ok"] is True
+    assert "duplicate_image_content:1:matches:0" in report["warnings"]
+
+
+def test_quality_preflight_accepts_distinct_scene_images(tmp_path):
+    first = _write_image(tmp_path / "scene-1.png")
+    second = tmp_path / "scene-2.png"
+    Image.new("RGB", (512, 512), color=(90, 60, 30)).save(second)
+
+    report = validate_recap_assets(_project(scene_count=2), [first, second])
+
+    assert report["ok"] is True
+    assert not any(issue.startswith("duplicate_image_content") for issue in report["warnings"])
 
 
 def test_quality_preflight_rejects_unrecognized_image_bytes(tmp_path):
