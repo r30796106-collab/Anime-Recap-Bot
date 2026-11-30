@@ -245,6 +245,13 @@ class ComfyUIClient:
             )
         if not data:
             raise ComfyUIError("ComfyUI returned an empty image")
+        is_png = data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        is_jpeg = data.startswith(b"\\xff\\xd8\\xff")
+        is_webp = len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        if not (is_png or is_jpeg or is_webp):
+            raise ComfyUIError(
+                "ComfyUI returned data that is not a supported PNG, JPEG or WebP image"
+            )
         destination = Path(output_path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(data)
