@@ -10,6 +10,8 @@ from anime_recap.models import RecapProject
 SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP"}
 DEFAULT_MIN_DIMENSION = 512
 DEFAULT_MAX_PIXELS = 40_000_000
+DEFAULT_NEAR_DUPLICATE_THRESHOLD = 4.0
+THUMBNAIL_SIZE = (64, 64)
 
 
 def _file_sha256(path: Path) -> str:
@@ -19,6 +21,11 @@ def _file_sha256(path: Path) -> str:
         for chunk in iter(lambda: image_file.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _thumbnail_distance(first: bytes, second: bytes) -> float:
+    """Return mean absolute RGB channel difference for two equal-size thumbnails."""
+    return sum(abs(left - right) for left, right in zip(first, second)) / len(first)
 
 
 def validate_recap_assets(
@@ -35,8 +42,10 @@ def validate_recap_assets(
     The limits reject tiny thumbnails and unusually large images before pixel
     data is fully decoded; they do not assess artistic quality or identity.
     Byte-identical valid images are reported as non-fatal warnings because a
-    still-image recap may intentionally reuse a frame. Visually similar images
-    with different encodings are not classified as duplicates.
+    still-image recap may intentionally reuse a frame. A conservative 64x64 RGB
+    thumbnail comparison also warns when different files have a mean absolute
+    channel difference of 4.0 or less. This coarse heuristic does not assess
+    story relevance, aesthetics, or character identity.
     """
     project.validate()
     if min_dimension <= 0:
@@ -48,6 +57,7 @@ def validate_recap_assets(
     warnings: list[str] = []
     image_details: list[dict[str, Any]] = []
     seen_digests: dict[str, int] = {}
+    seen_thumbnails: list[tuple[int, bytes]] = []
     if len(image_paths) != len(project.scenes):
         issues.append("image_count_mismatch")
 
@@ -87,12 +97,29 @@ def validate_recap_assets(
             # pixel data, not just a recognizable file header.
             with Image.open(path) as decoded:
                 decoded.load()
+                thumbnail = decoded.convert("RGB").resize(
+                    THUMBNAIL_SIZE, Image.Resampling.LANCZOS
+                ).tobytes()
             digest = _file_sha256(path)
             first_index = seen_digests.get(digest)
             if first_index is not None:
                 warnings.append(f"duplicate_image_content:{index}:matches:{first_index}")
             else:
                 seen_digests[digest] = index
+                if seen_thumbnails:
+                    distance, matching_index = min(
+                        (
+                            _thumbnail_distance(thumbnail, prior_thumbnail),
+                            prior_index,
+                        )
+                        for prior_index, prior_thumbnail in seen_thumbnails
+                    )
+                    if distance <= DEFAULT_NEAR_DUPLICATE_THRESHOLD:
+                        warnings.append(
+                            f"near_duplicate_image_content:{index}:matches:"
+                            f"{matching_index}:mae:{distance:.2f}"
+                        )
+            seen_thumbnails.append((index, thumbnail))
             image_details.append(
                 {
                     "index": index,
