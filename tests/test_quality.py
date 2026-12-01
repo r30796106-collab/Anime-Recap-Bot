@@ -1,5 +1,5 @@
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from anime_recap.models import RecapProject, Scene
 from anime_recap.quality import validate_recap_assets
@@ -14,6 +14,18 @@ def _project(scene_count=1):
 
 def _write_image(path, image_format="PNG", size=(512, 512)):
     Image.new("RGB", size, color=(30, 60, 90)).save(path, format=image_format)
+    return path
+
+
+def _write_pattern_image(path):
+    image = Image.new("RGB", (512, 512), (20, 30, 40))
+    draw = ImageDraw.Draw(image)
+    for x in range(0, 512, 64):
+        draw.rectangle((x, 0, x + 31, 511), fill=(x // 2, 50, 120))
+    for y in range(0, 512, 64):
+        draw.rectangle((0, y, 511, y + 15), fill=(30, y // 2, 180))
+    draw.ellipse((100, 100, 180, 180), fill=(230, 180, 50))
+    image.save(path)
     return path
 
 
@@ -49,6 +61,24 @@ def test_quality_preflight_rejects_byte_identical_scene_images(tmp_path):
     assert "duplicate_image_content:1:matches:0" in report["warnings"]
 
 
+def test_quality_preflight_warns_for_near_duplicate_images(tmp_path):
+    first = _write_pattern_image(tmp_path / "scene-1.png")
+    with Image.open(first) as source:
+        slightly_changed = source.copy()
+    ImageDraw.Draw(slightly_changed).ellipse((250, 250, 258, 258), fill=(255, 0, 0))
+    second = tmp_path / "scene-2.png"
+    slightly_changed.save(second)
+
+    report = validate_recap_assets(_project(scene_count=2), [first, second])
+
+    assert report["ok"] is True
+    assert any(
+        warning.startswith("near_duplicate_image_content:1:matches:0:mae:")
+        for warning in report["warnings"]
+    )
+    assert not any(warning.startswith("duplicate_image_content:") for warning in report["warnings"])
+
+
 def test_quality_preflight_accepts_distinct_scene_images(tmp_path):
     first = _write_image(tmp_path / "scene-1.png")
     second = tmp_path / "scene-2.png"
@@ -57,7 +87,10 @@ def test_quality_preflight_accepts_distinct_scene_images(tmp_path):
     report = validate_recap_assets(_project(scene_count=2), [first, second])
 
     assert report["ok"] is True
-    assert not any(issue.startswith("duplicate_image_content") for issue in report["warnings"])
+    assert not any(
+        warning.startswith(("duplicate_image_content:", "near_duplicate_image_content:"))
+        for warning in report["warnings"]
+    )
 
 
 def test_quality_preflight_rejects_unrecognized_image_bytes(tmp_path):

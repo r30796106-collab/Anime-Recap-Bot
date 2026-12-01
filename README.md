@@ -174,10 +174,10 @@ with:
 python -m pip install -e '.[quality]'
 ```
 
-These deterministic checks validate file integrity and usable resolution only. They do not
-judge whether an image matches the story, looks aesthetically good, or preserves a
-character's visual identity; those checks still require visual review or a dedicated
-vision/reference-image evaluation stage.
+These checks validate file integrity and usable resolution. They also emit non-blocking
+warnings for byte-identical files and near-duplicate 64x64 RGB thumbnails (mean absolute
+channel difference <= 4.0). This is a coarse similarity heuristic only; it does not judge
+story relevance, aesthetics, or character identity. Review the images visually before use.
 
 ## Character reference-image conditioning
 
