@@ -17,7 +17,6 @@ def _write_image(path, image_format="PNG", size=(512, 512)):
     return path
 
 
-
 def _write_pattern_image(path):
     image = Image.new("RGB", (512, 512), (20, 30, 40))
     draw = ImageDraw.Draw(image)
@@ -62,7 +61,6 @@ def test_quality_preflight_rejects_byte_identical_scene_images(tmp_path):
     assert "duplicate_image_content:1:matches:0" in report["warnings"]
 
 
-
 def test_quality_preflight_warns_for_near_duplicate_images(tmp_path):
     first = _write_pattern_image(tmp_path / "scene-1.png")
     with Image.open(first) as source:
@@ -89,7 +87,10 @@ def test_quality_preflight_accepts_distinct_scene_images(tmp_path):
     report = validate_recap_assets(_project(scene_count=2), [first, second])
 
     assert report["ok"] is True
-    assert not any(issue.startswith("duplicate_image_content") for issue in report["warnings"])
+    assert not any(
+        warning.startswith(("duplicate_image_content:", "near_duplicate_image_content:"))
+        for warning in report["warnings"]
+    )
 
 
 def test_quality_preflight_rejects_unrecognized_image_bytes(tmp_path):
