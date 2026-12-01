@@ -25,6 +25,7 @@ include = ["anime_recap*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["integration: optional tests requiring an externally configured service"]
 
 [tool.ruff]
 line-length = 100

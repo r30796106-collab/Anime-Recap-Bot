@@ -247,3 +247,24 @@ does not guarantee identical character appearance, so review the sequence.
 This stage produces image assets only. It does not create a video or automatically
 invent intermediate poses. Optional RIFE interpolation can be evaluated later on
 a capable GPU host, after distinct keyframes have been reviewed.
+
+
+## Optional real ComfyUI integration smoke test
+
+The normal test suite does not require a ComfyUI server. To verify a real generation and image download against a server you manage, export these environment variables:
+
+```bash
+export COMFYUI_URL="http://127.0.0.1:8188"
+export COMFYUI_TEST_WORKFLOW="/absolute/path/to/workflow_api.json"
+export COMFYUI_TEST_PROMPT_NODE="6"       # positive CLIPTextEncode node ID
+# Optional, only when these nodes exist in your workflow:
+export COMFYUI_TEST_NEGATIVE_PROMPT_NODE="7"
+export COMFYUI_TEST_SEED_NODE="3"
+export COMFYUI_TEST_SEED="20261130"
+export COMFYUI_TEST_TIMEOUT="600"
+
+python -m pip install -e '.[dev]'
+pytest -m integration tests/test_comfyui_integration.py -v
+```
+
+The workflow must be exported in ComfyUI's API format and its checkpoint/custom nodes must already be installed on the server. The smoke test generates one original test illustration in a temporary directory, verifies the downloaded image can be decoded and checks its dimensions/format. Without the three required variables, it is skipped; it never downloads models or calls a paid provider.
