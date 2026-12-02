@@ -46,7 +46,7 @@ def test_validate_images_command_checks_assets_without_video_export(
     cli.main()
 
     output = capsys.readouterr().out
-    assert "Image preflight: 2/2 scene images; 0 issues; 0 warnings" in output
+    assert "Checked 2 planned scenes; 2 images decoded; 0 issues; 0 warnings" in output
     assert "All scene images passed integrity and resolution checks." in output
 
 
@@ -90,4 +90,6 @@ def test_validate_images_returns_nonzero_for_missing_scene_asset(
         cli.main()
 
     assert error.value.code == 1
-    assert "ERROR: missing_image:1" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "1 images decoded; 1 issues" in output
+    assert "ERROR: missing_image:1" in output
