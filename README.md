@@ -182,9 +182,9 @@ story relevance, aesthetics, or character identity. Review the images visually b
 
 You can run the same preflight independently, without narration, FFmpeg or video export:
 
-\`\`\`bash
+```bash
 anime-recap validate-images examples/sample_recap_plan.json --images-dir outputs/images
-\`\`\`
+```
 
 The command reports missing, corrupt, unsupported, undersized or oversized scene images and
 prints duplicate/near-duplicate warnings. Warnings are non-fatal; integrity and resolution
