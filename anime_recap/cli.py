@@ -278,9 +278,9 @@ def main() -> None:
         image_paths = _scene_image_paths(project, args.images_dir)
         report = validate_recap_assets(project, image_paths)
         print(
-            f"Image preflight: {report['image_count']}/{report['scene_count']} "
-            f"scene images; {len(report['issues'])} issues; "
-            f"{len(report['warnings'])} warnings"
+            f"Checked {report['scene_count']} planned scenes; "
+            f"{len(report['image_details'])} images decoded; "
+            f"{len(report['issues'])} issues; {len(report['warnings'])} warnings"
         )
         for issue in report["issues"]:
             print(f"ERROR: {issue}")
