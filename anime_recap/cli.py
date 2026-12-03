@@ -22,6 +22,22 @@ def _load_project(plan_path: Path) -> RecapProject:
     )
 
 
+def _scene_image_paths(project: RecapProject, images_dir: Path) -> list[Path]:
+    """Resolve the conventional image filename for each planned scene."""
+    image_paths = []
+    for index, scene in enumerate(project.scenes, start=1):
+        candidates = [
+            images_dir / f"{index:03d}_{scene.scene_id}{suffix}"
+            for suffix in (".png", ".jpg", ".jpeg", ".webp")
+        ]
+        candidates.extend(
+            images_dir / f"{scene.scene_id}{suffix}"
+            for suffix in (".png", ".jpg", ".jpeg", ".webp")
+        )
+        image_paths.append(next((path for path in candidates if path.is_file()), candidates[0]))
+    return image_paths
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="anime-recap")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -99,6 +115,12 @@ def main() -> None:
     enhance_parser.add_argument("--executable", default="realesrgan-ncnn-vulkan")
     enhance_parser.add_argument("--model", default="realesr-animevideov3")
     enhance_parser.add_argument("--scale", type=int, choices=(2, 3, 4), default=2)
+
+    validate_images_parser = subparsers.add_parser(
+        "validate-images", help="Check scene image files without rendering a video"
+    )
+    validate_images_parser.add_argument("plan", type=Path)
+    validate_images_parser.add_argument("--images-dir", type=Path, default=Path("outputs/images"))
 
     render_parser = subparsers.add_parser(
         "render", help="Assemble a recap from scene images and optional audio assets"
@@ -249,6 +271,24 @@ def main() -> None:
             raise SystemExit(f"No image files found in {args.images_dir}")
         outputs = enhance_images(sources, args.output_dir, executable=args.executable, model=args.model, scale=args.scale)
         print(f"Enhanced {len(outputs)} images into {args.output_dir}")
+    elif args.command == "validate-images":
+        from anime_recap.quality import validate_recap_assets
+
+        project = _load_project(args.plan)
+        image_paths = _scene_image_paths(project, args.images_dir)
+        report = validate_recap_assets(project, image_paths)
+        print(
+            f"Checked {report['scene_count']} planned scenes; "
+            f"{len(report['image_details'])} images decoded; "
+            f"{len(report['issues'])} issues; {len(report['warnings'])} warnings"
+        )
+        for issue in report["issues"]:
+            print(f"ERROR: {issue}")
+        for warning in report["warnings"]:
+            print(f"WARNING: {warning}")
+        if not report["ok"]:
+            raise SystemExit(1)
+        print("All scene images passed integrity and resolution checks.")
     elif args.command == "render":
         from anime_recap.export import export_video
         from anime_recap.quality import validate_recap_assets
@@ -256,17 +296,7 @@ def main() -> None:
         if args.audio is not None and args.voice_dir is not None:
             raise SystemExit("Choose either --audio or --voice-dir, not both")
         project = _load_project(args.plan)
-        image_paths = []
-        for index, scene in enumerate(project.scenes, start=1):
-            candidates = [
-                args.images_dir / f"{index:03d}_{scene.scene_id}{suffix}"
-                for suffix in (".png", ".jpg", ".jpeg", ".webp")
-            ]
-            candidates.extend(
-                args.images_dir / f"{scene.scene_id}{suffix}"
-                for suffix in (".png", ".jpg", ".jpeg", ".webp")
-            )
-            image_paths.append(next((path for path in candidates if path.is_file()), candidates[0]))
+        image_paths = _scene_image_paths(project, args.images_dir)
         report = validate_recap_assets(project, image_paths)
         if not report["ok"]:
             raise SystemExit("Asset preflight failed: " + "; ".join(report["issues"]))
