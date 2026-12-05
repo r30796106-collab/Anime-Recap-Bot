@@ -45,7 +45,7 @@ The repository now includes a provider-neutral story/scene plan, SRT generation,
 - ComfyUI requires a user-managed reachable server, a compatible workflow JSON and model weights installed on that server.
 - Kokoro requires its optional dependencies and model assets; no model is downloaded by default.
 - Motion filters currently animate still images; they do not generate new character animation frames.
-- Character consistency is supported through reusable character descriptions in prompts. Visual identity consistency still needs reference-image/IP-Adapter style backend support and human review.
+- Character consistency includes reusable character descriptions plus optional reference-image upload and explicit `LoadImage` node mapping. The ComfyUI workflow must already connect those nodes to compatible IP-Adapter/reference-conditioning nodes with installed weights. The repository does not install or wire those model-specific nodes automatically, and actual visual identity consistency still requires a real generation run and human review.
 
 ## License
 
