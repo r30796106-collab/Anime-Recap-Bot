@@ -97,10 +97,11 @@ def animate_project(
 ) -> tuple[int, int]:
     base_url = validate_bridge_url(base_url)
     health = _request_json(base_url, "/healthz", timeout=15)
-    if health.get("status") != "ok" or health.get("cookies") != "ready":
+    cookies_ready = health.get("cookies") == "ready"
+    if health.get("status") != "ok" or not cookies_ready:
         raise RuntimeError(
             "Meta bridge is not ready "
-            f"(status={health.get('status')!r}, cookies={health.get('cookies')!r})"
+            f"(status={health.get('status')!r}, cookies_ready={cookies_ready})"
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
