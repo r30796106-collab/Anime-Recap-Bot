@@ -110,3 +110,12 @@ def test_find_image_supports_existing_cli_filename_convention(tmp_path):
     expected = images / "001_scene_001.webp"
     expected.write_bytes(b"image")
     assert find_image(images, 1, "scene_001") == expected
+
+
+def test_find_image_ignores_zero_byte_files(tmp_path):
+    from tools.generation_manager import find_image
+
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "scene_001.png").write_bytes(b"")
+    assert find_image(images, 1, "scene_001") is None
