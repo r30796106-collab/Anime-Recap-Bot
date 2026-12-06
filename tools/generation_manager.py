@@ -42,7 +42,7 @@ def image_prompt(scene: dict) -> str:
     value = scene.get("image_prompt") or scene.get("visual_prompt")
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{scene['scene_id']} is missing image_prompt/visual_prompt")
-    return value.strip()
+    return " ".join(value.split())
 
 
 def video_prompt(scene: dict) -> str:
