@@ -59,3 +59,20 @@ def test_load_project_rejects_duplicate_scene_ids(tmp_path):
     ]}), encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate"):
         load_project(path)
+
+
+def test_prepare_images_cli_copies_prompt_file_to_shared_storage(tmp_path):
+    from tools.generation_manager import main
+
+    project = project_file(tmp_path)
+    output = tmp_path / "flow"
+    shared = tmp_path / "shared" / "AnimeRecap"
+    result = main([
+        "prepare-images", str(project),
+        "--out", str(output),
+        "--share-to", str(shared),
+    ])
+    assert result == 0
+    assert (shared / "flow_prompts.txt").read_text(encoding="utf-8") == (
+        output / "flow_prompts.txt"
+    ).read_text(encoding="utf-8")
