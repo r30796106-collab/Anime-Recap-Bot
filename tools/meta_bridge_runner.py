@@ -50,8 +50,8 @@ def _upload_image(base_url: str, image_path: Path) -> dict:
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
         f"Content-Type: {mime_type}\r\n\r\n"
-    ).encode("utf-8")
-    body = head + file_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    ).encode()
+    body = head + file_bytes + f"\r\n--{boundary}--\r\n".encode()
     request = urllib.request.Request(
         base_url.rstrip("/") + "/upload",
         data=body,
