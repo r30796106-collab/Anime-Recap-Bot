@@ -124,8 +124,8 @@ def test_find_image_ignores_zero_byte_files(tmp_path):
 def test_prepare_images_flattens_multiline_prompts_to_one_queue_line(tmp_path):
     project = {
         "scenes": [
-            {"scene_id": "scene_001", "image_prompt": "first line\\nsecond line"}
+            {"scene_id": "scene_001", "image_prompt": "first line\nsecond line"}
         ]
     }
     prompt_file = prepare_images(project, tmp_path / "flow")
-    assert prompt_file.read_text(encoding="utf-8") == "first line second line\\n"
+    assert prompt_file.read_text(encoding="utf-8") == "first line second line\n"
