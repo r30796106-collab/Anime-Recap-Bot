@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -138,6 +139,10 @@ def main(argv: list[str] | None = None) -> int:
     p_images = sub.add_parser("prepare-images", help="Export ordered prompts for the Flow bulk extension")
     p_images.add_argument("project_json", type=Path)
     p_images.add_argument("--out", type=Path, default=Path("work/flow"))
+    p_images.add_argument(
+        "--share-to", type=Path,
+        help="Optional shared-storage folder for importing the prompt TXT in the Android browser",
+    )
     p_videos = sub.add_parser("prepare-videos", help="Match Flow images to Meta image-to-video prompts")
     p_videos.add_argument("project_json", type=Path)
     p_videos.add_argument("--images", type=Path, default=Path("outputs/images"))
@@ -153,6 +158,11 @@ def main(argv: list[str] | None = None) -> int:
             result = prepare_images(project, args.out)
             print(f"Flow prompt queue ready: {result}")
             print(f"Manifest: {args.out / 'flow_manifest.json'}")
+            if args.share_to:
+                args.share_to.mkdir(parents=True, exist_ok=True)
+                shared_prompt_file = args.share_to / "flow_prompts.txt"
+                shutil.copy2(result, shared_prompt_file)
+                print(f"Browser import copy: {shared_prompt_file}")
         elif args.command == "prepare-videos":
             result = prepare_videos(project, args.images, args.out)
             print(f"Meta video job queue ready: {result}")
