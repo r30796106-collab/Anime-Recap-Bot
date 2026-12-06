@@ -101,3 +101,24 @@ def test_animate_project_rejects_download_outside_bridge_root(tmp_path, monkeypa
         "http://127.0.0.1:18081"
     )
     assert (completed, failed) == (0, 1)
+
+
+def test_bridge_url_rejects_non_local_hosts():
+    import pytest
+
+    with pytest.raises(ValueError, match="localhost"):
+        runner.validate_bridge_url("http://example.com:18081")
+
+
+def test_bridge_url_rejects_https_and_credentials():
+    import pytest
+
+    with pytest.raises(ValueError, match="localhost"):
+        runner.validate_bridge_url("https://127.0.0.1:18081")
+    with pytest.raises(ValueError, match="localhost"):
+        runner.validate_bridge_url("http://user:password@127.0.0.1:18081")
+
+
+def test_bridge_url_accepts_loopback_addresses():
+    assert runner.validate_bridge_url("http://127.0.0.1:18081/") == "http://127.0.0.1:18081"
+    assert runner.validate_bridge_url("http://localhost:18081") == "http://localhost:18081"
