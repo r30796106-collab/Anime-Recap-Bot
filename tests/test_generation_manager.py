@@ -76,3 +76,37 @@ def test_prepare_images_cli_copies_prompt_file_to_shared_storage(tmp_path):
     assert (shared / "flow_prompts.txt").read_text(encoding="utf-8") == (
         output / "flow_prompts.txt"
     ).read_text(encoding="utf-8")
+
+
+def test_load_project_rejects_empty_scenes(tmp_path):
+    path = tmp_path / "empty.json"
+    path.write_text(json.dumps({"scenes": []}), encoding="utf-8")
+    with pytest.raises(ValueError, match="at least one"):
+        load_project(path)
+
+
+def test_load_project_rejects_path_like_scene_ids(tmp_path):
+    path = tmp_path / "unsafe.json"
+    path.write_text(json.dumps({
+        "scenes": [{"scene_id": "../outside", "image_prompt": "image", "video_prompt": "motion"}]
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid scene_id"):
+        load_project(path)
+
+
+def test_prepare_images_rejects_blank_prompt(tmp_path):
+    project = {
+        "scenes": [{"scene_id": "scene_001", "image_prompt": "   "}]
+    }
+    with pytest.raises(ValueError, match="scene_001"):
+        prepare_images(project, tmp_path / "flow")
+
+
+def test_find_image_supports_existing_cli_filename_convention(tmp_path):
+    from tools.generation_manager import find_image
+
+    images = tmp_path / "images"
+    images.mkdir()
+    expected = images / "001_scene_001.webp"
+    expected.write_bytes(b"image")
+    assert find_image(images, 1, "scene_001") == expected
