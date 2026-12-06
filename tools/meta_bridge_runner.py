@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Termux client for the MIT-licensed Meta AI Bridge project.
 
 The bridge must be installed and started separately on localhost. Session
@@ -25,7 +24,7 @@ except ImportError:  # direct execution: python tools/meta_bridge_runner.py
 
 def _request_json(base_url: str, endpoint: str, payload: dict | None = None, timeout: int = 240) -> dict:
     url = base_url.rstrip("/") + endpoint
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    data = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
         url,
         data=data,
@@ -38,7 +37,7 @@ def _request_json(base_url: str, endpoint: str, payload: dict | None = None, tim
     except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"{endpoint} request failed: {exc}") from exc
     if not isinstance(result, dict):
-        raise RuntimeError(f"{endpoint} returned an invalid JSON response")
+        raise TypeError(f"{endpoint} returned an invalid JSON response")
     return result
 
 
@@ -166,7 +165,7 @@ def animate_project(
                 shutil.copy2(source, target)
                 print(f"OK {scene_id}: {target.name}")
             completed += 1
-        except Exception as exc:
+        except (KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
             print(f"FAIL {scene_id}: {exc}", file=sys.stderr)
             failed += 1
 
