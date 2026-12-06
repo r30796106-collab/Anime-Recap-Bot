@@ -21,18 +21,22 @@ The earlier Pabzoli/flow-bulk-image-generator candidate is not selected: its REA
 
 ### Prepare prompts in Termux
 
-From the Anime-Recap-Bot repository:
+Run once to grant Termux access to Android shared storage, then export the prompt list and copy it where the browser can import it:
 
 ```bash
-termux-setup-storage  # one-time Android shared-storage permission\npython tools/generation_manager.py prepare-images project.json \\\n  --out work/flow \\\n  --share-to "$HOME/storage/downloads/AnimeRecap"
+termux-setup-storage
+python tools/generation_manager.py prepare-images project.json \
+  --out work/flow \
+  --share-to "$HOME/storage/downloads/AnimeRecap"
 ```
 
 Creates:
 
 - `work/flow/flow_prompts.txt` — one image prompt per line in scene order;
-- `work/flow/flow_manifest.json` — scene IDs and expected filenames.
+- `work/flow/flow_manifest.json` — scene IDs and expected filenames;
+- `$HOME/storage/downloads/AnimeRecap/flow_prompts.txt` — browser-importable copy.
 
-Open Google Flow in a browser that supports the extension, import `$HOME/storage/downloads/AnimeRecap/flow_prompts.txt`, select Nano Banana 2.1 (or the model available to the account), set one output per prompt, and set the download folder to `AnimeRecap/images` with a filename prefix that preserves scene order. Start the queue. Android browser downloads will then appear under `$HOME/storage/downloads/AnimeRecap/images/`; no manual image copying is needed.
+Open Google Flow in a browser that supports the extension, import the shared-storage `flow_prompts.txt`, select Nano Banana 2.1 (or the model available to the account), set one output per prompt, and set the download folder to `AnimeRecap/images` with a filename prefix that preserves scene order. Start the queue. Android browser downloads should then appear under `$HOME/storage/downloads/AnimeRecap/images/`; no manual image copying is needed.
 
 The manager recognizes scene names and common numbered filenames such as `001.png`, `image_001.png`, and `scene_001.png`.
 
@@ -81,7 +85,7 @@ In a second Termux session, from the Anime-Recap-Bot root:
 
 ```bash
 python tools/meta_bridge_runner.py project.json \
-  --images outputs/images \
+  --images "$HOME/storage/downloads/AnimeRecap/images" \
   --out outputs/videos \
   --bridge-downloads outputs/meta-bridge-downloads \
   --bridge http://127.0.0.1:18081
@@ -106,7 +110,7 @@ The runner uses only Python's standard library. Meta cookies remain in the exter
 
 ```bash
 python tools/generation_manager.py status project.json \
-  --images outputs/images \
+  --images "$HOME/storage/downloads/AnimeRecap/images" \
   --videos outputs/videos
 ```
 
@@ -116,12 +120,13 @@ If you only want to inspect the scene-to-image mapping:
 
 ```bash
 python tools/generation_manager.py prepare-videos project.json \
-  --images outputs/images --out work/meta
+  --images "$HOME/storage/downloads/AnimeRecap/images" \
+  --out work/meta
 ```
 
 ## Verification boundaries
 
-- The Termux JSON parser, queue export, scene/image matching, and Meta bridge client have automated tests.
+- The Termux JSON parser, queue export, shared-storage prompt copy, scene/image matching, and Meta bridge client have automated tests.
 - GitHub CI verifies Python 3.11 and 3.12, plus the existing FFmpeg smoke test.
 - The external Flow extension has not yet been tested on the user's Android browser.
 - The Meta bridge has not yet been authenticated or run against the user's Meta account from Termux.
