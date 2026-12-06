@@ -14,6 +14,7 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 try:
@@ -68,6 +69,21 @@ def _upload_image(base_url: str, image_path: Path) -> dict:
     return result
 
 
+def validate_bridge_url(base_url: str) -> str:
+    """Require a local HTTP bridge so image uploads cannot be sent to a remote host."""
+    parsed = urlsplit(base_url)
+    if (
+        parsed.scheme != "http"
+        or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Bridge URL must be a localhost HTTP address (127.0.0.1, localhost, or ::1)")
+    return base_url.rstrip("/")
+
+
 def animate_project(
     project: dict,
     images_dir: Path,
@@ -79,9 +95,13 @@ def animate_project(
     poll_interval_seconds: int = 5,
     overwrite: bool = False,
 ) -> tuple[int, int]:
+    base_url = validate_bridge_url(base_url)
     health = _request_json(base_url, "/healthz", timeout=15)
     if health.get("status") != "ok" or health.get("cookies") != "ready":
-        raise RuntimeError(f"Meta bridge is not ready: {health}")
+        raise RuntimeError(
+            "Meta bridge is not ready "
+            f"(status={health.get('status')!r}, cookies={health.get('cookies')!r})"
+        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     bridge_download_root = bridge_download_root.resolve()
