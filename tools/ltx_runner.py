@@ -92,7 +92,7 @@ def request_json(api_key: str, method: str, path: str, payload: dict | None = No
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"LTX API request failed: {exc}") from exc
     if not isinstance(result, dict):
-        raise RuntimeError("LTX API returned a non-object JSON response")
+        raise TypeError("LTX API returned a non-object JSON response")
     return result
 
 
