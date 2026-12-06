@@ -24,7 +24,7 @@ The earlier Pabzoli/flow-bulk-image-generator candidate is not selected: its REA
 From the Anime-Recap-Bot repository:
 
 ```bash
-python tools/generation_manager.py prepare-images project.json --out work/flow
+termux-setup-storage  # one-time Android shared-storage permission\npython tools/generation_manager.py prepare-images project.json \\\n  --out work/flow \\\n  --share-to "$HOME/storage/downloads/AnimeRecap"
 ```
 
 Creates:
@@ -32,7 +32,7 @@ Creates:
 - `work/flow/flow_prompts.txt` — one image prompt per line in scene order;
 - `work/flow/flow_manifest.json` — scene IDs and expected filenames.
 
-Open Google Flow in a browser that supports the extension, import `flow_prompts.txt`, select Nano Banana 2.1 (or the model available to the account), set one output per prompt, set a project-specific download folder and filename prefix, and start the queue. Place the downloaded images in `outputs/images/`.
+Open Google Flow in a browser that supports the extension, import `$HOME/storage/downloads/AnimeRecap/flow_prompts.txt`, select Nano Banana 2.1 (or the model available to the account), set one output per prompt, and set the download folder to `AnimeRecap/images` with a filename prefix that preserves scene order. Start the queue. Android browser downloads will then appear under `$HOME/storage/downloads/AnimeRecap/images/`; no manual image copying is needed.
 
 The manager recognizes scene names and common numbered filenames such as `001.png`, `image_001.png`, and `scene_001.png`.
 
