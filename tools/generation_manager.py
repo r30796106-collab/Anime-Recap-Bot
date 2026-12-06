@@ -120,7 +120,11 @@ def status(project: dict, images_dir: Path, videos_dir: Path) -> int:
     for index, scene in enumerate(project["scenes"], 1):
         if find_image(images_dir, index, scene["scene_id"]) is None:
             missing_images.append(scene["scene_id"])
-        if not any(\n            (videos_dir / f"{scene['scene_id']}{ext}").is_file()\n            and (videos_dir / f"{scene['scene_id']}{ext}").stat().st_size > 0\n            for ext in (".mp4", ".webm")\n        ):
+        if not any(
+            (videos_dir / f"{scene['scene_id']}{ext}").is_file()
+            and (videos_dir / f"{scene['scene_id']}{ext}").stat().st_size > 0
+            for ext in (".mp4", ".webm")
+        ):
             missing_videos.append(scene["scene_id"])
     print(f"Scenes: {len(project['scenes'])}")
     print(f"Images: {len(project['scenes']) - len(missing_images)}/{len(project['scenes'])}")
