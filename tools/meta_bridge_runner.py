@@ -16,7 +16,10 @@ import urllib.request
 from pathlib import Path
 from uuid import uuid4
 
-from generation_manager import find_image, load_project, video_prompt
+try:
+    from .generation_manager import find_image, load_project, video_prompt
+except ImportError:  # direct execution: python tools/meta_bridge_runner.py
+    from generation_manager import find_image, load_project, video_prompt
 
 
 def _request_json(base_url: str, endpoint: str, payload: dict | None = None, timeout: int = 240) -> dict:
