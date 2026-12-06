@@ -280,3 +280,27 @@ pytest -m integration tests/test_comfyui_integration.py -v
 ```
 
 The workflow must be exported in ComfyUI's API format and its checkpoint/custom nodes must already be installed on the server. The smoke test generates one original test illustration in a temporary directory, verifies the downloaded image can be decoded and checks its dimensions/format. Without the three required variables, it is skipped; it never downloads models or calls a paid provider.
+
+
+## Google Flow + Meta AI generation handoff (experimental)
+
+For projects whose scene JSON contains `image_prompt` (or `visual_prompt`) and `video_prompt`, the Termux helper can export an ordered Google Flow prompt queue and then animate the downloaded images through a local Meta AI Bridge.
+
+```bash
+termux-setup-storage
+python tools/generation_manager.py prepare-images project.json \
+  --out work/flow \
+  --share-to "$HOME/storage/downloads/AnimeRecap"
+```
+
+Import `flow_prompts.txt` into the selected Flow browser extension and save generated images into `$HOME/storage/downloads/AnimeRecap/images/`. After setting up the separate Meta bridge as described in [the V1 generation workflow](docs/V1_GENERATION_WORKFLOW.md), run:
+
+```bash
+python tools/meta_bridge_runner.py project.json \
+  --images "$HOME/storage/downloads/AnimeRecap/images" \
+  --out outputs/videos \
+  --bridge-downloads outputs/meta-bridge-downloads \
+  --bridge http://127.0.0.1:18081
+```
+
+This integration is experimental. The Flow extension has not been verified on Android browsers, and Meta generation requires a separately authenticated unofficial bridge. The runner accepts localhost bridge URLs only; never expose the cookie-authenticated bridge to a network. No live provider generation is claimed until device acceptance tests pass.
