@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Termux-friendly handoff manager for Flow image and Meta image-to-video batches.
 
 This tool deliberately does not automate provider websites or store login cookies.
@@ -22,13 +21,13 @@ def load_project(path: Path) -> dict:
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Cannot read project JSON: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("scenes"), list):
-        raise ValueError("Project JSON must be an object containing a scenes array")
+        raise TypeError("Project JSON must be an object containing a scenes array")
     if not data["scenes"]:
         raise ValueError("Project must contain at least one scene")
     seen: set[str] = set()
     for index, scene in enumerate(data["scenes"], 1):
         if not isinstance(scene, dict):
-            raise ValueError(f"Scene {index} must be a JSON object")
+            raise TypeError(f"Scene {index} must be a JSON object")
         scene_id = scene.get("scene_id") or f"scene_{index:03d}"
         if not isinstance(scene_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", scene_id):
             raise ValueError(f"Scene {index} has an invalid scene_id")
