@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from tools.generation_manager import load_project
 from tools.flow_video_queue import prepare_flow_video_queue
 
 
