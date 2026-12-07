@@ -6,6 +6,7 @@ It validates a recap JSON file and creates deterministic provider handoff queues
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import shutil
@@ -65,20 +66,47 @@ def find_image(images_dir: Path, index: int, scene_id: str) -> Path | None:
 
 
 def prepare_images(project: dict, output_dir: Path) -> Path:
+    """Export extension-friendly TXT, CSV and JSON queues plus a scene manifest."""
     output_dir.mkdir(parents=True, exist_ok=True)
-    prompts = [image_prompt(scene) for scene in project["scenes"]]
+    jobs = []
+    for index, scene in enumerate(project["scenes"], 1):
+        jobs.append({
+            "index": index,
+            "scene_id": scene["scene_id"],
+            "filename": f"{scene['scene_id']}.png",
+            "prompt": image_prompt(scene),
+        })
+
+    prompt_file = output_dir / "flow_prompts.txt"
+    prompt_file.write_text("\n".join(job["prompt"] for job in jobs) + "\n", encoding="utf-8")
+
+    csv_file = output_dir / "flow_prompts.csv"
+    with csv_file.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=("index", "scene_id", "filename", "prompt"))
+        writer.writeheader()
+        writer.writerows(jobs)
+
+    json_file = output_dir / "flow_prompts.json"
+    json_file.write_text(
+        json.dumps({
+            "schema_version": "1.0",
+            "project_title": project.get("title", "untitled"),
+            "provider": "google-flow",
+            "mode": "text-to-image",
+            "prompts": jobs,
+        }, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
     manifest = {
         "project_title": project.get("title", "untitled"),
         "provider": "google-flow",
-        "instructions": "Submit prompts in order; save each downloaded image using the matching scene_id.",
+        "instructions": "Submit prompts in order; preserve the numbered filename/scene_id for every downloaded image.",
         "jobs": [
-            {"index": i, "scene_id": scene["scene_id"], "prompt": prompts[i - 1],
-             "expected_filename": f"{scene['scene_id']}.png"}
-            for i, scene in enumerate(project["scenes"], 1)
+            {**job, "expected_filename": job["filename"]}
+            for job in jobs
         ],
     }
-    prompt_file = output_dir / "flow_prompts.txt"
-    prompt_file.write_text("\n".join(prompts) + "\n", encoding="utf-8")
     (output_dir / "flow_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
@@ -139,12 +167,12 @@ def status(project: dict, images_dir: Path, videos_dir: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prepare and track Flow/Meta generation batches on Termux")
     sub = parser.add_subparsers(dest="command", required=True)
-    p_images = sub.add_parser("prepare-images", help="Export ordered prompts for the Flow bulk extension")
+    p_images = sub.add_parser("prepare-images", help="Export ordered TXT/CSV/JSON prompts for a Flow bulk extension")
     p_images.add_argument("project_json", type=Path)
     p_images.add_argument("--out", type=Path, default=Path("work/flow"))
     p_images.add_argument(
         "--share-to", type=Path,
-        help="Optional shared-storage folder for importing the prompt TXT in the Android browser",
+        help="Optional shared-storage folder for importing the prompt files in the Android browser",
     )
     p_videos = sub.add_parser("prepare-videos", help="Match Flow images to Meta image-to-video prompts")
     p_videos.add_argument("project_json", type=Path)
@@ -160,12 +188,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "prepare-images":
             result = prepare_images(project, args.out)
             print(f"Flow prompt queue ready: {result}")
-            print(f"Manifest: {args.out / 'flow_manifest.json'}")
+            for name in ("flow_prompts.csv", "flow_prompts.json", "flow_manifest.json"):
+                print(f"Export: {args.out / name}")
             if args.share_to:
                 args.share_to.mkdir(parents=True, exist_ok=True)
-                shared_prompt_file = args.share_to / "flow_prompts.txt"
-                shutil.copy2(result, shared_prompt_file)
-                print(f"Browser import copy: {shared_prompt_file}")
+                for name in ("flow_prompts.txt", "flow_prompts.csv", "flow_prompts.json", "flow_manifest.json"):
+                    shared_file = args.share_to / name
+                    shutil.copy2(args.out / name, shared_file)
+                    print(f"Browser import copy: {shared_file}")
         elif args.command == "prepare-videos":
             result = prepare_videos(project, args.images, args.out)
             print(f"Meta video job queue ready: {result}")
