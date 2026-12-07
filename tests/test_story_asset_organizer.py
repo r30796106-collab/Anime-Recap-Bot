@@ -1,5 +1,3 @@
-import json
-
 import pytest
 
 from tools.story_asset_organizer import organize_story
