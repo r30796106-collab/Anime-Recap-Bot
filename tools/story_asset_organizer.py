@@ -74,9 +74,11 @@ def organize_story(
 
     conflicts = []
     for source, target in planned:
-        if target.exists():
-            if not target.is_file() or not target.samefile(source) and not _same_file_bytes(source, target):
-                conflicts.append(target.name)
+        if target.exists() and (
+            not target.is_file()
+            or (not target.samefile(source) and not _same_file_bytes(source, target))
+        ):
+            conflicts.append(target.name)
     if conflicts:
         raise FileExistsError(
             "Destination contains different files; nothing copied: " + ", ".join(conflicts)
