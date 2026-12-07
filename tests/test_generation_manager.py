@@ -1,3 +1,4 @@
+import csv
 import json
 
 import pytest
@@ -24,6 +25,22 @@ def test_prepare_images_writes_ordered_prompts_and_manifest(tmp_path):
     assert prompt_file.read_text(encoding="utf-8") == "image one\nimage two\n"
     manifest = json.loads((out / "flow_manifest.json").read_text(encoding="utf-8"))
     assert [job["scene_id"] for job in manifest["jobs"]] == ["scene_001", "scene_002"]
+
+
+def test_prepare_images_writes_extension_friendly_csv_and_json(tmp_path):
+    project = load_project(project_file(tmp_path))
+    out = tmp_path / "flow"
+    prepare_images(project, out)
+
+    payload = json.loads((out / "flow_prompts.json").read_text(encoding="utf-8"))
+    assert payload["mode"] == "text-to-image"
+    assert [job["prompt"] for job in payload["prompts"]] == ["image one", "image two"]
+    assert [job["filename"] for job in payload["prompts"]] == ["scene_001.png", "scene_002.png"]
+
+    with (out / "flow_prompts.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert [row["scene_id"] for row in rows] == ["scene_001", "scene_002"]
+    assert [row["prompt"] for row in rows] == ["image one", "image two"]
 
 
 def test_prepare_videos_maps_images_to_scene_prompts(tmp_path):
@@ -61,7 +78,7 @@ def test_load_project_rejects_duplicate_scene_ids(tmp_path):
         load_project(path)
 
 
-def test_prepare_images_cli_copies_prompt_file_to_shared_storage(tmp_path):
+def test_prepare_images_cli_copies_all_prompt_formats_to_shared_storage(tmp_path):
     from tools.generation_manager import main
 
     project = project_file(tmp_path)
@@ -73,9 +90,8 @@ def test_prepare_images_cli_copies_prompt_file_to_shared_storage(tmp_path):
         "--share-to", str(shared),
     ])
     assert result == 0
-    assert (shared / "flow_prompts.txt").read_text(encoding="utf-8") == (
-        output / "flow_prompts.txt"
-    ).read_text(encoding="utf-8")
+    for name in ("flow_prompts.txt", "flow_prompts.csv", "flow_prompts.json", "flow_manifest.json"):
+        assert (shared / name).read_text(encoding="utf-8") == (output / name).read_text(encoding="utf-8")
 
 
 def test_load_project_rejects_empty_scenes(tmp_path):
