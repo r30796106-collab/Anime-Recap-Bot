@@ -20,7 +20,7 @@ anime-recap = "anime_recap.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["anime_recap*"]
+include = ["anime_recap*", "tools*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
