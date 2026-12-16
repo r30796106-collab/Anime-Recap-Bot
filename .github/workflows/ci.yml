@@ -28,9 +28,9 @@ jobs:
       - name: Run tests
         run: pytest
       - name: Compile source
-        run: python -m compileall -q anime_recap
+        run: python -m compileall -q anime_recap tools
       - name: Lint
-        run: ruff check anime_recap tests
+        run: ruff check anime_recap tools tests
 
   ffmpeg-smoke:
     runs-on: ubuntu-latest

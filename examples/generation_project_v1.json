@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "title": "The Last Lantern",
+  "language": "hi",
+  "style": "original Japanese 2D animation",
+  "script": "एक छोटे पहाड़ी गाँव में एक बच्ची को जंगल में एक रहस्यमयी लालटेन मिलती है।",
+  "voiceover_script": "एक छोटे पहाड़ी गाँव में, एक बच्ची को जंगल में एक रहस्यमयी लालटेन मिली।",
+  "scenes": [
+    {
+      "scene_id": "scene_001",
+      "narration": "शाम के समय बच्ची पहाड़ी रास्ते पर चल रही थी।",
+      "image_prompt": "Original Japanese 2D anime illustration, a young village girl walking on a quiet mountain path at dusk, cinematic composition, consistent character design",
+      "video_prompt": "Animate this exact image: gentle wind moves the girl's hair and nearby grass, slow cinematic camera push-in, preserve character identity and composition, no cuts"
+    },
+    {
+      "scene_id": "scene_002",
+      "narration": "उसे पेड़ के नीचे एक चमकती लालटेन दिखाई दी।",
+      "image_prompt": "Original Japanese 2D anime illustration, same young village girl discovering a softly glowing red lantern beneath an old tree at dusk, maintain identical outfit and face",
+      "video_prompt": "Animate this exact image: lantern glow softly flickers, a few leaves drift past, the girl slowly turns her gaze toward the lantern, subtle camera movement, preserve character identity"
+    }
+  ]
+}
